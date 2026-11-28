@@ -13,7 +13,7 @@ This repo is a fork of **LeWorldModel (LeWM)** (Maes et al., arXiv:2603.19312), 
 - Candidate signals from the subject: (1) raw surprise `z_t − ẑ_t`; (2) **path geometry**: does `z_t` continue the path traced by `z_{t-k:t-1}` (no predictor, no action); (3) **static distance** of `z_t` to the training latents (standard OOD baseline, expected to miss teleports).
 - Working environment: **PushT**, with a **pretrained, frozen** LeWM. No training is needed for the research. Anomalies are injected mid-episode in the simulator, and physics continues from there.
 
-The upstream code (`train.py`, `eval.py`, `jepa.py`, `module.py`, `utils.py`) is the LeWM release. The research code (anomaly injection, rollouts, scores φ, clustering) is not written yet.
+The upstream code (`train.py`, `eval.py`, `jepa.py`, `module.py`, `utils.py`) is the LeWM release. The research code lives in `src/wm_anomaly/` (installed through a `.pth` file; see `pyproject.toml`): `model.py` (frozen LeWM loading, encoding, residuals; remaps the checkpoint ViT keys to the installed transformers layout), `data.py` (expert h5 + action scaler), `anomalies.py` (teleport / colour / rotation / occluder), `rollout.py` (window generation, expert replay or CEM), `pipeline.py` (cached eval set in `~/.stable_worldmodel/anomaly_eval/`), `scores.py` / `geophys.py` / `evaluation.py` / `viz.py`. Experiments are in `notebooks/baseline.ipynb` and `notebooks/geophys_naive.ipynb`. Note: in the Claude Code sandbox, Python processes cannot write inside the repo folder (only `~/.stable_worldmodel` and the scratchpad), so generated files go there.
 
 ## Environment & commands
 
@@ -30,7 +30,7 @@ python train.py data=pusht trainer.max_epochs=1 wandb.enabled=False   # Hydra ov
 python eval.py --config-name=pusht.yaml policy=<checkpoint>   # policy=random by default
 ```
 
-- Data and checkpoints live under `$STABLEWM_HOME` (default `~/.stable-wm/`). `train.py` also honours `LOCAL_DATASET_DIR` for the dataset cache.
+- Data and checkpoints live under `$STABLEWM_HOME` (default `~/.stable_worldmodel/`, with `checkpoints/` and `datasets/` subfolders; the PushT expert data is the single file `datasets/pusht_expert_train.h5`). `train.py` also honours `LOCAL_DATASET_DIR` for the dataset cache.
 - `eval.py` sets `MUJOCO_GL=egl` at import. That is irrelevant for PushT (pymunk/pygame) but will break MuJoCo envs on Windows.
 - `eval.py` hard-codes `.to("cuda")`, and the CEM solver config uses `device: cuda`.
 
