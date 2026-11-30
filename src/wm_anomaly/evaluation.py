@@ -7,14 +7,15 @@ from sklearn.cluster import KMeans
 from sklearn.metrics import (adjusted_rand_score, balanced_accuracy_score, confusion_matrix,
                              f1_score, normalized_mutual_info_score, silhouette_score)
 from sklearn.mixture import GaussianMixture
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.preprocessing import StandardScaler
 
 from .scores import TYPE_NAMES
 
 
 def lgbm_grouped_cv(X, y, groups, n_splits=5, seed=0, **kw):
-    """5-fold CV grouped by episode. Returns dict(macro_f1, bal_acc, cm, pred)."""
+    """5-fold CV, grouped by episode (all windows of an episode share a fold) and stratified by
+    class (shuffled with ``seed``). Returns dict(macro_f1, bal_acc, cm, pred)."""
     import lightgbm as lgb
 
     X = np.asarray(X)
@@ -24,7 +25,7 @@ def lgbm_grouped_cv(X, y, groups, n_splits=5, seed=0, **kw):
                   class_weight="balanced", random_state=seed, verbose=-1, subsample=0.8,
                   subsample_freq=1, colsample_bytree=0.8)
     params.update(kw)
-    for tr, te in GroupKFold(n_splits).split(X, y, groups):
+    for tr, te in StratifiedGroupKFold(n_splits, shuffle=True, random_state=seed).split(X, y, groups):
         clf = lgb.LGBMClassifier(**params).fit(X[tr], y[tr])
         pred[te] = clf.predict(X[te])
     labels = sorted(np.unique(y))
