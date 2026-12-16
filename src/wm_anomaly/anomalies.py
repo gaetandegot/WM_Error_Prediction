@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 CLEAN, TELEPORT, COLOUR, ROTATION, OCCLUDER = 0, 1, 2, 3, 4
-NAMES = {0: "clean", 1: "teleport", 2: "colour", 3: "rotation", 4: "occluder"}
+NAMES = {0: "clean", 1: "teleport", 2: "color", 3: "rotation", 4: "occluder"}
 
 # Colours never seen by LeWM in training (block is LightSlateGray, agent RoyalBlue, bg white).
 UNSEEN_COLOURS = np.array(

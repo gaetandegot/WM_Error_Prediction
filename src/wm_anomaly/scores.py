@@ -5,7 +5,7 @@ import numpy as np
 from scipy.stats import rankdata
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-TYPE_NAMES = {0: "clean", 1: "teleport", 2: "colour", 3: "rotation", 4: "occluder"}
+TYPE_NAMES = {0: "clean", 1: "teleport", 2: "color", 3: "rotation", 4: "occluder"}
 
 
 def surprise(e: np.ndarray) -> np.ndarray:
