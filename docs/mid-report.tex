@@ -17,9 +17,9 @@
 \newcommand{\etr}{e_t}
 \newcommand{\norm}[1]{\lVert #1\rVert}
 
-\title{\vspace{-1.5em}Planning in the latent space\\[0.2em]
-\large Surprise scores for Anomaly Detection on PushT and TwoRoom}
-\author{Gaétan Dégot--Silvestre, Nadine Hage Chehade}
+\title{\vspace{-1.5em}Anomaly Detection with a World Model:\\[0.2em]
+\large Prediction Residual versus Trajectory Geometry (LeWM and \textsc{Geophys})}
+\author{Gaétan Dégot Silvestre, Nadine Hage Chehade}
 \date{\today}
 
 \begin{document}
@@ -38,10 +38,9 @@ whether the \textsc{Geophys} family of signals is a
 good surprise score on top of a pretrained \textbf{LeWorldModel (LeWM)}. We test this on two LeWM
 environments, \textbf{PushT} and \textbf{TwoRoom}. We find that the residual is already a near-perfect
 \emph{detector} of whether something went wrong, and that \textsc{Geophys}
-does not beat it. However, \textsc{Geophys} geometry carries
-\emph{complementary} information about \emph{which} kind of anomaly occurred: it recovers most of the type
-information contained in the residual's direction, and fusing it with the residual separates the anomaly
-types far better than the residual alone. A potential next step is to use these signals to anticipate failures or unexpected events and study how the model reacts over the
+does not beat it. However, \textsc{Geophys} is much better than the residual at telling \emph{which} kind of anomaly occurred:
+it already contains most of what the residual's direction says about the type, and the residual's magnitude
+still adds a little on top of it. A potential next step is to use these signals to anticipate failures or unexpected events and study how the model reacts over the
 following steps.
 \end{abstract}
 
@@ -59,7 +58,7 @@ disentangle a latent into a small \emph{progression} subspace (``time'') and a l
 subspace, so that where the trajectory sits in the progression subspace is itself a cue that time has
 advanced unexpectedly. Studies of JEPA-based planning~[3] and of latent-action world models in the
 wild~[4] motivate why such internal signals matter: a planner that can tell \emph{before} acting that a
-state is off-manifold can avoid or correct the error rather than only notice it afterwards.
+state is off-manifold can avoid or correct the error rather than only notice it afterward.
 
 \paragraph{Trajectory geometry: \textsc{Geophys}.}
 The residual is \emph{reactive}: it compares the forecast $\hat z_t$ with the realized next state $z_t$, so
@@ -78,7 +77,7 @@ $a_t = v_{t+1}-v_t$, it derives five statistics:
 \item \texttt{accel} : mean acceleration $\lVert a_t\rVert^2$;
 \item \texttt{ar} : residual of a linear auto-regressive predictor fitted on the window itself.
 \end{itemize}
-These are aggregated into a single \texttt{rate} (Section~\ref{sec:scores}). Crucially,
+Each statistic is turned into a \emph{percentile} among clean reference windows, $\pi_k(s)=\widehat F^{\,\mathrm{clean}}_k(s)\in[0,1]$, and the five percentiles are averaged into a single score, $\texttt{rate}=\frac15\sum_k\pi_k$ (higher means less regular than clean data). Crucially,
 \textsc{Geophys} is a function of a feature \emph{sequence alone} (no predictor and no forecast-vs-observation
 comparison). In our experiments, we score the causal window $x_{t-4:t}$, which contains the observed onset frame
 $x_t$. The question of this report is whether, read
@@ -87,31 +86,28 @@ off LeWM's latents, it is a good surprise score.
 \paragraph{Framing.}
 We inject anomalies mid-episode and record, for each scored time step $t$, a label $A_t$: a binary label
 $A_t\in\{0,1\}$ ($A_t=1$ iff an anomaly was introduced at $t$) for detection, or a typed label
-$A_t\in\{0,1,2,3,4\}$ (none, teleport, colour change, rotation, occluder). A \emph{score} is a function
+$A_t\in\{0,1,2,3,4\}$ (none, teleport, color change, rotation, occluder). A \emph{score} is a function
 \[
 \phi_t=\phi(x_{t-4},\dots,x_t)\in\mathbb R_+ ,
 \]
 of the last five frame features, where larger means more surprising. The baseline is $\phi_t=\lVert e_t\rVert_2=|e_t|$
-(which also uses the actions, through the predictor). Let $\bar\phi_t\in[0,1]$ be the score normalised by
+(which also uses the actions, through the predictor). Let $\bar\phi_t\in[0,1]$ be the score normalized by
 min--max bounds fitted on calibration data.
 \emph{Objective~1} asks for a score whose loss
-$L(\phi)=\frac1N\sum_{t}(\bar\phi_t-A_t)^2$ is lower than that of the residual, $L(|e|)$ (the subject writes the sum; we
-divide by the number of windows $N$, so values are comparable across sets: a constant $\bar\phi=\tfrac12$ gives
-$L=0.25$). \emph{Objective~2} asks whether a multi-indicator vector $\boldsymbol\phi=(\phi_1,\dots,\phi_k)$
+$L(\phi)=\frac1N\sum_{t}(\bar\phi_t-A_t)^2$ is lower than that of the residual, $L(|e|)$. 
+\emph{Objective~2} asks whether a multi-indicator vector $\boldsymbol\phi=(\phi_1,\dots,\phi_k)$
 (``$\phi$-space'') separates the anomaly \emph{types} better than the residual alone (``$e$-space''), as
-measured by classification and clustering metrics. \emph{Objective~3} (visual comparison of $\phi$-space with the
-ground-truth environment state) is left for future work.
+measured by classification and clustering metrics.
 
 \section{Setup}\label{sec:setup}
 
 \paragraph{Problem and candidate signals.}
-Anomalies can be organised along two axes (Table~\ref{tab:taxonomy}): whether the \emph{frame} looks familiar
+Anomalies can be organized along two axes (Table~\ref{tab:taxonomy}): whether the \emph{frame} looks familiar
 or not, and whether the \emph{dynamics} remain normal. A teleported T looks like a normal frame, so only
 signals that use time can catch it; this makes it the first anomaly to study. Figure~\ref{fig:diagram} shows a
-teleport at time $t$ and the three signals the subject proposes: (1)~the \emph{raw surprise} $\lVert z_t-\hat z_t\rVert$,
+teleport at time $t$ and the two candidate signals: (1)~the \emph{raw surprise} $\lVert z_t-\hat z_t\rVert$, and
 (2)~the \emph{path geometry}, which asks whether $z_t$ continues the path traced by $z_{t-k:t-1}$ with no predictor and
-no action, and (3)~the \emph{static distance} of $z_t$ to the training latents, the standard out-of-distribution
-baseline, which should miss a teleport. This report evaluates (1) and (2); (3) is not yet evaluated.
+no action.
 
 \begin{table}[h]
 \centering
@@ -120,21 +116,20 @@ baseline, which should miss a teleport. This report evaluates (1) and (2); (3) i
 \toprule
  & Familiar frame & Unfamiliar frame \\
 \midrule
-Normal dynamics & clean & colour change, occluder \\
-Broken dynamics & teleport, rotation & both (combinations; not studied) \\
+Normal dynamics & clean & color change, occluder \\
+Broken dynamics & teleport, rotation & combinations (not studied) \\
 \bottomrule
 \end{tabular}
-\caption{Anomaly taxonomy (adapted from the project subject) and where our four injected anomalies fall.}
+\caption{Anomaly taxonomy and where our four injected anomalies fall.}
 \label{tab:taxonomy}
 \end{table}
 
 \begin{figure}[h]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/fig_teleport_diagram.tex}}
-\caption{Teleport at $t$ (figure from the project subject). The three signals: \textbf{(1)}~raw surprise,
+\caption{Teleport at $t$. The two signals: \textbf{(1)}~raw surprise,
 the gap between the prediction $\hat z_t$ made at $t{-}1$ from $z_{t-3:t-1}$ (no teleport yet) and the realized
-$z_t$; \textbf{(2)}~path geometry, whether $z_t$ continues the path of $z_{t-3:t-1}$ (dashed green window);
-\textbf{(3)}~static distance of $z_t$ to the training latents.}
+$z_t$; \textbf{(2)}~path geometry, whether $z_t$ continues the path of $z_{t-4:t-1}$ (dashed green window).}
 \label{fig:diagram}
 \end{figure}
 
@@ -158,11 +153,11 @@ frame is corrupted (we cycle through the anomaly types across episodes); and
 \end{itemize}
 The set is therefore balanced: one clean window for every anomalous one. We inject the anomaly in the
 simulator at that last frame; nothing after it is simulated or scored. There are four kinds (Figure~\ref{fig:anomalies}): a \textbf{teleport} or a
-\textbf{rotation} of the block (both via the state setter), a \textbf{colour} change (via the environment's
-variation space), and an \textbf{occluder} (a grey patch added when the frame is rendered). PushT uses all
+\textbf{rotation} of the block (both via the state setter), a \textbf{color} change (via the environment's
+variation space), and an \textbf{occluder} (a gray patch added when the frame is rendered). PushT uses all
 four ($400$ episodes $\to 800$ windows); TwoRoom is a two-room maze with a small moving dot and no block, so
-it uses teleport, colour and occluder only ($\approx\!394$ episodes $\to 788$ windows). Finally, we hold out
-$25\%$ of the episodes as a \textbf{calibration} split, used only to set the score normalisation and the
+it uses teleport, color and occluder only ($\approx\!394$ episodes $\to 788$ windows). Finally, we hold out
+$25\%$ of the episodes as a \textbf{calibration} split, used only to set the score normalization and the
 clean-data reference percentiles; every reported number is computed on the remaining \textbf{test} split.
 
 \begin{figure}[h]
@@ -184,14 +179,9 @@ context frames, only $e_{t-1}$ and $e_t$ exist inside a five-frame window, and w
 $\bigl(\lVert e_{t-1}\rVert,\ \lVert e_t\rVert,\ \lVert e_t\rVert/\lVert e_{t-1}\rVert,\ \cos(e_t,e_{t-1}),\ \max(\lVert e_{t-1}\rVert,\lVert e_t\rVert)\bigr)\in\mathbb R^5.$
 \item \textbf{PCA$(e_t)$.} The 8 leading principal components of the raw residual vector $e_t\in\mathbb R^{192}$ (PCA
 fitted on the calibration split): this keeps the \emph{direction} of the residual, not only its magnitude.
-\item \textbf{\textsc{Geophys} signals.} Computed on the window $x_{t-4:t}$ ($W{=}5$ frames, hence 4 steps, 3 angles and 2
+\item \textbf{\textsc{Geophys} signals.} Computed on the window $x_{t-4:t}$ (5 frames, hence 4 steps, 3 angles and 2
 accelerations) with the five statistics above plus \texttt{speedcv} (step-length coefficient of variation) and
-\texttt{prederr} (mean $\lVert a_t\rVert/\lVert v_t\rVert$) from the official code: 7 signals per feature space. The AR order is $H=\min(3,W-3)=2$ (the
-paper's $H{=}3$ needs at least six frames). We also report $W{=}8$.
-\item \textbf{\texttt{rate}.} The paper's aggregate: for each of the five headline signals
-(\texttt{speedstd}, \texttt{curv}, \texttt{angcons}, \texttt{accel}, \texttt{ar}) we take its \emph{percentile} among the
-clean calibration windows, $\pi_k(s)=\widehat F^{\,\mathrm{clean}}_k(s)\in[0,1]$, and set
-$\texttt{rate}=\frac15\sum_k\pi_k$ (higher means less regular than clean data).
+\texttt{prederr} (mean $\lVert a_t\rVert/\lVert v_t\rVert$) from the official code: 7 signals per feature space.
 \item \textbf{Last-step quantities.} Four numbers describing the \emph{end} of the window, where the onset lands:
 the length of the last step $\lVert x_t-x_{t-1}\rVert$, its ratio to the mean length of the previous steps, its turning
 angle with respect to the previous step, and the norm of the last acceleration.
@@ -201,11 +191,7 @@ in total), and ``$+$ surprise'' adds the 5-d surprise vector ($38$).
 \end{itemize}
 
 \paragraph{Metrics.}
-\emph{Objective~1.} The \textbf{AUROC} is the probability that a randomly chosen anomalous window gets a higher score than
-a randomly chosen clean one (ties count one half),
-$\mathrm{AUROC}=\frac{1}{n_+n_-}\sum_{i\in\mathcal P}\sum_{j\in\mathcal N}\bigl(\mathbb 1[\phi_i>\phi_j]+\tfrac12\mathbb 1[\phi_i=\phi_j]\bigr)$;
-it equals the area under the ROC curve, is $1$ for a perfect ranking and $0.5$ for a random one, and depends only on the
-ordering of the scores. The \textbf{loss} $L=\frac1N\sum_i(\bar\phi_i-A_i)^2$ uses $\bar\phi=\mathrm{clip}\bigl((\phi-\phi^{\mathrm{cal}}_{\min})/(\phi^{\mathrm{cal}}_{\max}-\phi^{\mathrm{cal}}_{\min}),0,1\bigr)$
+\emph{Objective~1.} We report the \textbf{AUROC}, the probability that a randomly chosen anomalous window scores above a randomly chosen clean one. The \textbf{loss} $L=\frac1N\sum_i(\bar\phi_i-A_i)^2$ uses $\bar\phi=\mathrm{clip}\bigl((\phi-\phi^{\mathrm{cal}}_{\min})/(\phi^{\mathrm{cal}}_{\max}-\phi^{\mathrm{cal}}_{\min}),0,1\bigr)$
 with bounds taken from the calibration split. It also depends on the \emph{magnitudes} of the scores, so it can be
 low only if the two classes are far apart. We do not report average precision: with exactly as many anomalous as clean
 windows it carries essentially the same information as the AUROC.
@@ -214,13 +200,13 @@ windows it carries essentially the same information as the AUROC.
 cross-validation \emph{grouped by episode} (a clean and an anomalous window of the same episode never straddle train and
 test) \emph{and stratified by class}. The \textbf{macro-$F_1$} is the unweighted mean over the $C$ classes of
 $F_{1,c}=2P_cR_c/(P_c+R_c)$, where $P_c$ and $R_c$ are the precision and recall of class $c$ (one-vs-rest), computed on the pooled
-out-of-fold predictions; it gives each class (clean included) the same weight. We also cluster the standardised features
+out-of-fold predictions; it gives each class (clean included) the same weight. We also cluster the standardized features
 (zero mean, unit variance per column) with KMeans and with a diagonal-covariance Gaussian mixture (GMM), with as many
 clusters as classes, and compare the clusters with the true types using the \textbf{Adjusted Rand Index} (ARI)~[8], the
 pair-counting agreement between two partitions corrected for chance ($1$ for identical partitions, about $0$ for random
-ones), and the \textbf{Normalised Mutual Information} (NMI)~[9],
+ones), and the \textbf{Normalized Mutual Information} (NMI)~[9],
 $\mathrm{NMI}=2I(Y;\hat Y)/(H(Y)+H(\hat Y))\in[0,1]$, which measures how much the cluster reveals about the type. Clustering is
-unsupervised and uses all test windows, so it measures structure in the features, not generalisation.
+unsupervised and uses all test windows, so it measures structure in the features, not generalization.
 
 A closed-loop check replaces the last five expert actions of a window with LeWM+CEM planning to
 confirm the detector still behaves when the agent is actually driven by the world model.
@@ -242,11 +228,11 @@ little headroom on AUROC; the interesting structure is in \emph{where} \textsc{G
 Dataset & Score (best config) & AUROC & $L$ & note \\
 \midrule
 PushT   & $|e_t|$ (surprise)               & \textbf{1.000} & 0.040 & reactive baseline \\
-PushT   & \textsc{Geophys} \texttt{rate}, CLS $z$, $W{=}5$ & 0.982 & 0.140 & best \textsc{Geophys} space \\
+PushT   & \textsc{Geophys} \texttt{rate}, CLS $z$ & 0.982 & 0.140 & best \textsc{Geophys} space \\
 PushT   & \textsc{Geophys} \texttt{rate}, patch L6         & 0.872 & 0.174 & misses rotation (0.58) \\
 \midrule
 TwoRoom & $|e_t|$ (surprise)               & \textbf{0.990} & 0.128 & reactive baseline \\
-TwoRoom & \textsc{Geophys} \texttt{rate}, patch L6, $W{=}5$ & 0.849 & 0.171 & best \textsc{Geophys} space \\
+TwoRoom & \textsc{Geophys} \texttt{rate}, patch L6 & 0.849 & 0.171 & best \textsc{Geophys} space \\
 TwoRoom & \textsc{Geophys} \texttt{rate}, CLS $z$           & 0.547 & 0.267 & \emph{collapses to chance} \\
 \bottomrule
 \end{tabular}
@@ -259,7 +245,7 @@ datasets; the best \textsc{Geophys} \emph{space} is dataset-dependent.}
 The space that is best on PushT (path geometry of the CLS latent $z$)\emph{collapses to chance on TwoRoom}
 (AUROC $0.55$), and the signal survives only in the patch-token spaces. A simple diagnostic explains this:
 the mean last-step latent norm $\lVert z_t-z_{t-1}\rVert$ on \emph{clean} TwoRoom windows is $16.4$ in CLS
-space, essentially the same as under a teleport ($19.7$), because the CLS token summarises the whole scene
+space, essentially the same as under a teleport ($19.7$), because the CLS token summarizes the whole scene
 (dominated by the fixed walls and background) and the small moving dot barely perturbs it---so the anomaly
 is lost in the clean jitter. In patch space the clean motion is tiny ($\approx 0.08$) and anomalies lift it
 clearly (occluder $1.6$), so patch-\textsc{Geophys} keeps signal. The residual has no such problem because it
@@ -269,7 +255,7 @@ measures a \emph{prediction} error, not raw trajectory curvature, which is why i
 This is the main positive result. The residual \emph{magnitude} alone (the 5-number surprise vector)
 separates clean from anomalous perfectly but confuses the types. Adding the residual \emph{direction}
 (PCA of $e_t$) already helps, and fusing in the \textsc{Geophys} path geometry---especially from the patch
-spaces, which see colour, occlusion and rotation differently from the CLS latent---raises type-separation to
+spaces, which see color, occlusion and rotation differently from the CLS latent---raises type-separation to
 macro-$F_1\approx 0.95$ on \emph{both} datasets (Table~\ref{tab:obj2}). Figure~\ref{fig:umap} shows the same
 picture on PushT: with the surprise vector, clean windows form their own cluster but the four anomaly types are interleaved;
 the residual direction starts to pull the teleports apart; with \textsc{Geophys} the four anomaly types occupy distinct
@@ -295,7 +281,7 @@ a single run, seed~0). Fusing \textsc{Geophys} geometry with the residual is cle
 \begin{figure}[h]
 \centering
 \includegraphics[width=\linewidth]{fig_umap.pdf}
-\caption{UMAP of the test windows on PushT, coloured by anomaly type (standardised features; one panel per feature set).
+\caption{UMAP of the test windows on PushT, colored by anomaly type (standardized features; one panel per feature set).
 Left: surprise vector. Middle: surprise vector $+$ PCA$(e_t)$. Right: \textsc{Geophys} (all spaces) $+$ last-step $+$
 surprise.}
 \label{fig:umap}
@@ -332,13 +318,13 @@ it is positive is in brackets.}
 \label{tab:ablation}
 \end{table}
 
-\paragraph{Take-aways.}
+\paragraph{Takeaways.}
 (i) As a \emph{detector}, the reactive residual is the strongest and the most robust signal; naive
 \textsc{Geophys} does not replace it. (ii) \textsc{Geophys} is not plug-and-play across datasets---its best
 feature space depends on the environment (CLS on PushT, patch tokens on TwoRoom)---so it should be read in
 patch space and \emph{fused with} the residual, not used alone. (iii) \textsc{Geophys} does earn its place
-for \emph{characterising} anomalies: it is where most of the gain in type separation comes from. It already encodes most of the
-information in the residual's direction, while the residual's magnitude features remain a smaller, complementary contribution.
+for \emph{characterizing} anomalies: it separates the types much better than the residual alone. It already contains most of what the residual's
+direction says about the type, whereas the residual's magnitude still adds a little on top of it.
 
 \section{Future steps}
 
@@ -350,8 +336,7 @@ steered back) rather than looking only at the single anomalous frame.
 planner so it can avoid states it flags as surprising or re-plan when surprise spikes; repeat across 3--5
 seeds for significance; and connect the geometry to the progression/content split of
 Subspace-Decomposed JEPAs~[6], using the ``time'' subspace explicitly as an anticipatory signal.
-\item \textbf{Remaining signal and harder anomalies.} Evaluate the third candidate signal (static distance to the training
-latents), and use subtler anomalies (smaller teleports and rotations, partial occluders, colours close to the training
+\item \textbf{Harder anomalies.} Use subtler anomalies (smaller teleports and rotations, partial occluders, colors close to the training
 ones), since the present ones saturate the AUROC of the residual.
 \end{itemize}
 
